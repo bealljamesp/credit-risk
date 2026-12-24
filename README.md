@@ -50,3 +50,13 @@ docs/          model documentation memo
 ## Reproducing
 
 Not yet runnable. Once code exists, the run command and the seed will be listed here.
+
+
+Suggested additions:
+
+Dataset (most important). Give Me Some Credit has no origination dates, so the out-of-time test would rest on a synthetic index. Lending Club has real issue dates and is the better fit for the vintage test. Pick it before step 1 and check its license.
+Scorecard-versus-boosting trade-off. The README says the scorecard is interpretable but never states the choice as a decision. Add one line: why the scorecard is the primary model, and what the challenger costs or gains in lift. Your companion checklist requires this.
+Pandas wrangling. Step 1 covers joins and leakage but not cleaning messy raw data. Name pandas and add a cleaning step.
+Reject inference (optional). The scorecard only sees approved loans, so its results are biased toward the applicants who were already approved. One paragraph in the limits section is enough.
+Survival analysis (optional, later). If you add it, make it a final optional step: Kaplan-Meier curves for time-to-default and a Cox model, using the same vintage split.
+Limits section. End the README with what the project cannot show: synthetic LGD and EAD, a single dataset, no real monitoring data.
