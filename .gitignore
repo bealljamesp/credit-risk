@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# zone identifier
+*:Zone.Identifier
+
+# data
+data/
