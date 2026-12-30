@@ -1,10 +1,3 @@
-# Model documentation: consumer credit PD scorecard
-
-**Status:** Draft for review. Portfolio project, not a production model.
-**Owner:** James Beall
-**Prepared:** 2026-12-30
-**Repository:** bealljamesp/credit-risk
-
 ## 1. Summary and purpose
 
 This model estimates the probability that a 36-month unsecured personal loan will be charged off, using only information known at origination. It is built on the public Lending Club accepted-loans file and is intended to show how a PD scorecard can be built, validated out of time, and documented. It is not for pricing, approval or capital decisions on any real book.
