@@ -13,24 +13,24 @@ Run command: python src/binning.py
 
 Output:
 
-        feature        type     iv    decision monotone
-        loan_amnt     numeric 0.0050 drop (weak)    False
-        int_rate     numeric 0.2479        keep     True
-        annual_inc     numeric 0.0901        keep     True
-        emp_years     numeric 0.0126 drop (weak)    False
-            dti     numeric 0.0386        keep     True
-    delinq_2yrs     numeric 0.0003 drop (weak)     True
-    inq_last_6mths     numeric 0.0221        keep     True
-        open_acc     numeric 0.0009 drop (weak)    False
-        pub_rec     numeric 0.0000 drop (weak)     True
-        revol_bal     numeric 0.0112 drop (weak)    False
-        revol_util     numeric 0.0381        keep    False
-        total_acc     numeric 0.0114 drop (weak)    False
-    history_months     numeric 0.0180 drop (weak)    False
-            grade categorical 0.2269        keep     None
-    home_ownership categorical 0.0296        keep     None
-        purpose categorical 0.0309        keep     None
-        addr_state categorical 0.0161 drop (weak)     None
+    feature        type     iv    decision monotone
+    loan_amnt     numeric 0.0050 drop (weak)    False
+    int_rate     numeric 0.2479        keep     True
+    annual_inc     numeric 0.0901        keep     True
+    emp_years     numeric 0.0126 drop (weak)    False
+        dti     numeric 0.0386        keep     True
+delinq_2yrs     numeric 0.0003 drop (weak)     True
+inq_last_6mths     numeric 0.0221        keep     True
+    open_acc     numeric 0.0009 drop (weak)    False
+    pub_rec     numeric 0.0000 drop (weak)     True
+    revol_bal     numeric 0.0112 drop (weak)    False
+    revol_util     numeric 0.0381        keep    False
+    total_acc     numeric 0.0114 drop (weak)    False
+history_months     numeric 0.0180 drop (weak)    False
+        grade categorical 0.2269        keep     None
+home_ownership categorical 0.0296        keep     None
+    purpose categorical 0.0309        keep     None
+    addr_state categorical 0.0161 drop (weak)     None
 """
 
 import numpy as np

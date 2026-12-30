@@ -14,24 +14,24 @@ Run command: python src/explore.py
 
 Output:
 
-    Default rate by issue year (train and test):
-            size    mean
-    issue_d
-    2008       1562  0.1581
-    2009       4716  0.1260
-    2010       8466  0.0995
-    2011      14101  0.1063
-    2012      43470  0.1358
-    2013     100422  0.1233
-    2014     162570  0.1373
-    2015     282853  0.1487
-    Bad rate with and without a missing value (training split):
-        feature  missing_rows  bad_if_missing  bad_if_present
-    0   emp_years          7533          0.1816          0.1216
-    1  revol_util           144          0.1736          0.1242
-    Overall bad rate:
-    train: 0.1243
-    test:  0.1445
+Default rate by issue year (train and test):
+        size    mean
+issue_d
+2008       1562  0.1581
+2009       4716  0.1260
+2010       8466  0.0995
+2011      14101  0.1063
+2012      43470  0.1358
+2013     100422  0.1233
+2014     162570  0.1373
+2015     282853  0.1487
+Bad rate with and without a missing value (training split):
+    feature  missing_rows  bad_if_missing  bad_if_present
+0   emp_years          7533          0.1816          0.1216
+1  revol_util           144          0.1736          0.1242
+Overall bad rate:
+train: 0.1243
+test:  0.1445
 """
 
 import pandas as pd
