@@ -2,7 +2,7 @@ import make_split
 
 
 def test_train_and_test_do_not_overlap():
-    shared = set(make_split.train["id"]) & set(make_split.test["id"])
+    shared = set(make_split.train.index) & set(make_split.test.index)
     assert len(shared) == 0
 
 
