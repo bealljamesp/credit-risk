@@ -14,12 +14,12 @@ Run command: python src/load_loans.py
 
 Output:
 
-    Total rows: 618411
-    Issue date range: 2007-06-01 00:00:00 to 2015-12-01 00:00:00
-    Loan status counts:
-    loan_status
-    Fully Paid     532540
-    Charged Off     85871
+Total rows: 618411
+Issue date range: 2007-06-01 00:00:00 to 2015-12-01 00:00:00
+Loan status counts:
+loan_status
+Fully Paid     532540
+Charged Off     85871
 """
 
 import pandas as pd
