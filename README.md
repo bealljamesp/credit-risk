@@ -64,6 +64,7 @@ Fit on 2008 to 2013 loans. Scored on 2014 to 2015 loans, using the training WoE 
 - **Calibration is poor in the test window.** Predicted against observed bad rate: 2014 at 12.1% against 13.7%, and 2015 at 10.8% against 14.9%. The model predicts 4 points too low for 2015. The predicted rates average below the training rate, so the test loans look less risky on their features, yet they defaulted more often.
 - **PSI of the score is 0.045**, below the 0.10 stability threshold. The test loans look like the training loans to the model. The calibration gap therefore comes from outcomes changing, not from the borrower mix. The data cannot say what changed.
 - **PSI by feature:** `int_rate` is 0.105, a moderate shift that probably reflects Lending Club's pricing. `purpose` is 0.085. The other features are below 0.07. No feature is above the 0.25 major-shift threshold.
+- AUC gap 0.002, 95% interval 0.001 to 0.003. KS gap −0.002, 95% interval −0.005 to 0.002, which includes zero
 
 These results are a single run on one split. Confidence intervals from bootstrapping across loans are not yet computed.
 
@@ -93,10 +94,10 @@ These results are a single run on one split. Confidence intervals from bootstrap
 | Binning and IV | Completed (keep rule applied; 4 tests pass) |
 | Scorecard model | Completed (fit, VIF check, and WoE tests pass) |
 | Challenger model | Not started |
-| Out-of-time validation | Partial (metrics and diagnostics done; bootstrapped confidence intervals not started) |
+| Out-of-time validation | Completed (metrics, calibration, and bootstrapped confidence intervals) |
 | Decision view | Not started |
 | Model documentation | Not started |
-| Tests | Partial (all components above tested; bootstrap and reproducibility tests not started) |
+| Tests | Partial (all components above tested; reproducibility test not started) |
 | Survival analysis (optional) | Not started |
 
 An item is marked built only when its code runs and its tests pass.
@@ -129,6 +130,7 @@ This project cannot show the following, and the model documentation will say so:
 - **Data:** one dataset from one platform, over one economic period (2007 to 2015 issues after filtering).
 - **Loss parameters:** LGD and EAD are synthetic or assumed, not observed.
 - **Monitoring:** no real post-deployment monitoring data. The monitoring plan is a design, not a tested process.
+- **Dependence:** the bootstrap treats loans as independent, but loans from the same month share economic conditions, so the intervals are optimistic
 
 ## Reproducing
 
@@ -142,10 +144,20 @@ python src/explore.py          # vintage, missingness, and class balance
 python src/binning.py          # IV and keep decision per feature
 python src/scorecard.py        # logistic regression summary and VIF
 python src/validate.py         # out-of-time metrics and calibration
+python src/bootstrap.py
 python src/diagnostics.py      # Brier score, decile lift, and PSI
 python -m pytest -v            # all tests
 ```
 
 Each script reads the full file, so each run takes about 40 to 75 seconds, and the full test suite takes a few minutes.
 
-Seed: not applicable. Every step is deterministic: the filters use dates and fixed rules, and the logistic regression is fit by maximum likelihood, with no randomness. A seed will be added when the first randomized step (bootstrapping or cross-validation) is written.
+Seed: Seed 42 is used for the bootstrap resamples. The other steps are deterministic.
+
+## Order of Execution
+
+1. Loader and split: loads the filtered loans and fixes the 2008-2013 / 2014-2015 split.
+2. Cleaning and features: derives columns, fits cleaning on training, checks the leakage rule.
+3. Exploration and binning: vintage and missingness checks, then IV keep decisions.
+4. Scorecard: WoE logistic regression on training, with the VIF check.
+5. Validation: out-of-time metrics, calibration, bootstrap intervals, Brier score, decile lift, PSI.
+6. Challenger: next. It will be compared with the scorecard on the same test loans.
