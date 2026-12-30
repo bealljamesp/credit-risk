@@ -17,7 +17,7 @@ Output: not applicable.
 
 FEATURE_COLUMNS = [
     "loan_amnt",  # listed amount at issue (may be reduced before funding)
-    "int_rate",  # rate set at listing (Lending Club risk signal; text with %)
+    "int_rate",  # rate set at listing (Lending Club risk signal; numeric in this file)
     "grade",  # Lending Club risk grade at listing (risk signal)
     "annual_inc",  # self-reported income at registration
     "emp_length",  # employment length at registration (text labels; dictionary says 0-10 years)
@@ -31,6 +31,6 @@ FEATURE_COLUMNS = [
     "open_acc",  # open credit lines in the credit file (timing not stated; assumed at application)
     "pub_rec",  # derogatory public records (timing not stated; assumed at application)
     "revol_bal",  # revolving balance (timing not stated; assumed at application)
-    "revol_util",  # revolving utilization (timing not stated; assumed at application; text with %)
+    "revol_util",  # revolving utilization at application (numeric; values look like percent)
     "total_acc",  # total credit lines (timing not stated; assumed at application)
 ]
