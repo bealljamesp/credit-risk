@@ -23,6 +23,7 @@ To show, with SQL and Python, that I can build and validate a consumer credit PD
 - **License:** Kaggle lists the database under the Open Database License (ODbL) and the contents under the Database Contents License (DbCL) v1.0 (http://opendatacommons.org/licenses/dbcl/1.0/). Attribution and share-alike obligations come from the ODbL. Underlying Lending Club terms: not verified.
 - **Coverage after filtering:** issued 2007-06 to 2015-12, 618,411 loans.
 - **Scope:** Only loans with a 36-month term and a resolved final status (Fully Paid, Charged Off, or Default) are kept. Loans still active or late at the snapshot are dropped. Loans issued after 2015-12-31 are dropped too. The latest last-payment date in the file is 2019-02-01, so every 36-month loan issued by that cutoff has finished its term. The outcome is the final loan status. Default does not occur among the kept loans, so the bad rate in practice is Charged Off.
+- **Lending Club's own risk signals:** `grade` and `int_rate` are set at origination and are included as features. They reflect Lending Club's risk assessment, so the scorecard's results are also reported against a benchmark built only on them.
 - **Schema:** The column set changed across years. Each vintage is mapped to a common schema, and the mapping is documented.
 - **Not used:** Give Me Some Credit (no origination dates, so the out-of-time test would rest on a synthetic index). Home Credit Default Risk (dates are day offsets relative to each application, not calendar dates) is a possible later project.
 
@@ -64,7 +65,7 @@ The gradient-boosted challenger is not a replacement. It measures what the score
 | Dataset chosen and recorded | Completed |
 | Data loading and cleaning | Completed (covered by split tests) |
 | Out-of-time split | Completed (4 tests pass) |
-| Leakage control | Not started |
+| Leakage control | Partial (feature list and leakage tests pass; missing-value and outlier handling not started) |
 | Exploratory analysis | Not started |
 | Binning and IV | Not started |
 | Scorecard model | Not started |
@@ -93,12 +94,14 @@ pytest.ini     Pytest settings (adds src/ to the import path)
 
 This project cannot show the following, and the model documentation will say so:
 
-- **Population:** unsecured personal loans only, and only 36-month terms, not card, mortgage, or auto books.
-- **Rejected applicants:** the public data covers accepted loans. Rejected applications are in a separate, thinner file. Reject inference is therefore limited, and scorecard results are biased toward applicants who were already approved.
-- **Selection:** loans still late at the snapshot were dropped along with loans still current. Dropping them may understate defaults in the test window.
-- **Data:** one dataset from one platform, over one economic period (2007 to 2015 issues after filtering).
+- **Population:** Unsecured personal loans only, and only 36-month terms, not card, mortgage, or auto books.
+- **Rejected applicants:** The public data covers accepted loans. Rejected applications are in a separate, thinner file. Reject inference is therefore limited, and scorecard results are biased toward applicants who were already approved.
+- **Selection:** Loans still late at the snapshot were dropped along with loans still current. Dropping them may understate defaults in the test window.
+- **Data:** One dataset from one platform, over one economic period (2007 to 2015 issues after filtering).
 - **Loss parameters:** LGD and EAD are synthetic or assumed, not observed.
-- **Monitoring:** no real post-deployment monitoring data. The monitoring plan is a design, not a tested process.
+- **Monitoring:** No real post-deployment monitoring data. The monitoring plan is a design, not a tested process.
+- **Bureau score:** this copy of the data has no FICO score columns, although the dictionary lists them. The scorecard is built without a bureau score, which real lenders normally use.
+- **Timing of some features:** the dictionary doesn't date `open_acc`, `pub_rec`, `revol_bal`, `revol_util`, or `total_acc`. The model assumes they come from the credit pull at application. That assumption is checked before the model is final.
 
 ## Reproducing
 
