@@ -37,12 +37,12 @@ def test_test_rows_use_training_woe_without_refit():
     assert (woe["purpose"] == fitted["purpose"][2].loc["car"]).all()
 
 
-def test_unseen_level_has_no_woe_without_an_other_bin():
+def test_unseen_level_gets_neutral_woe():
     fitted = fit_woe(make_frame())
     test = make_frame().iloc[:2].copy()
     test["purpose"] = "boat"
     woe = apply_woe(test, fitted)
-    assert woe["purpose"].isna().all()
+    assert (woe["purpose"] == 0.0).all()
 
 
 def test_out_of_range_numeric_gets_top_bin_woe():
@@ -52,3 +52,11 @@ def test_out_of_range_numeric_gets_top_bin_woe():
     woe = apply_woe(test, fitted)
     _, _, int_woe = fitted["int_rate"]
     assert woe["int_rate"].iloc[0] == int_woe.loc[int_woe.index.max()]
+
+
+def test_missing_numeric_value_gets_neutral_woe_when_training_had_none():
+    fitted = fit_woe(make_frame())
+    test = make_frame().iloc[:2].copy()
+    test["int_rate"] = float("nan")
+    woe = apply_woe(test, fitted)
+    assert (woe["int_rate"] == 0.0).all()

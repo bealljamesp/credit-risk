@@ -84,7 +84,7 @@ def apply_woe(df, fitted):
             bins = assign_numeric_bin(df[column], spec)
         else:
             bins = assign_categorical_bin(df[column], spec)
-        out[column] = bins.map(woe)
+        out[column] = bins.map(woe).fillna(0.0)
     return out
 
 

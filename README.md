@@ -1,6 +1,6 @@
 # credit-risk
 
-**Probability of Default (PD) scorecard and out-of-time validation.** Status: in progress. The data loader and the out-of-time split are built and tested. The scorecard and challenger models are not started.
+**Probability of Default (PD) scorecard and out-of-time validation.** Status: in progress. The data pipeline, the scorecard, and the out-of-time validation are built and tested. The challenger model, the decision view, and the model documentation are not started.
 
 Public data only. This project is not built on any employer's data or material.
 
@@ -23,11 +23,10 @@ To show, with SQL and Python, that I can build and validate a consumer credit PD
 - **License:** Kaggle lists the database under the Open Database License (ODbL) and the contents under the Database Contents License (DbCL) v1.0 (http://opendatacommons.org/licenses/dbcl/1.0/). Attribution and share-alike obligations come from the ODbL. Underlying Lending Club terms: not verified.
 - **Coverage after filtering:** issued 2007-06 to 2015-12, 618,411 loans.
 - **Scope:** Only loans with a 36-month term and a resolved final status (Fully Paid, Charged Off, or Default) are kept. Loans still active or late at the snapshot are dropped. Loans issued after 2015-12-31 are dropped too. The latest last-payment date in the file is 2019-02-01, so every 36-month loan issued by that cutoff has finished its term. The outcome is the final loan status. Default does not occur among the kept loans, so the bad rate in practice is Charged Off.
-- **Lending Club's own risk signals:** `grade` and `int_rate` are set at origination and are included as features. They reflect Lending Club's risk assessment, so the scorecard's results are also reported against a benchmark built only on them.
 - **Schema:** The column set changed across years. Each vintage is mapped to a common schema, and the mapping is documented.
 - **Not used:** Give Me Some Credit (no origination dates, so the out-of-time test would rest on a synthetic index). Home Credit Default Risk (dates are day offsets relative to each application, not calendar dates) is a possible later project.
 
-## Out-of-time split (built)
+## Out-of-time split
 
 Training uses loans issued 2008 to 2013. The out-of-time test uses loans issued 2014 to 2015. Loans issued in 2007 are dropped because their volume is small (251 loans).
 
@@ -36,57 +35,82 @@ Training uses loans issued 2008 to 2013. The out-of-time test uses loans issued 
 | Train | 2008 to 2013 | 172,737 | 12.43% |
 | Test (out of time) | 2014 to 2015 | 445,423 | 14.45% |
 
-The bad rate is higher in the test window than in training. This is a finding to test, not a result to hide. The stability checks (PSI) and the calibration checks planned in the out-of-time validation step will show whether the rise comes from changes in borrowers, in loan mix, or in the data itself.
+The test window is dominated by 2015: those loans are 63% of the test rows. Bad rates rise from 10 to 11% in 2010 and 2011 to 13 to 15% in 2012 through 2015.
 
 ## Primary model decision
 
-The **WoE logistic scorecard is the primary model**, because its coefficients and bin cut-offs can be reviewed line by line, and because rule-based feature selection (IV thresholds, VIF limits) can be written down and tested. `grade` was removed by VIF rule. 
+The **WoE logistic scorecard is the primary model**, because its coefficients and bin cut-offs can be reviewed line by line, and because rule-based feature selection (IV thresholds, VIF limits) can be written down and tested.
+
+**Features:** eight features passed the keep rule (IV between 0.02 and 0.5): `int_rate`, `annual_inc`, `dti`, `inq_last_6mths`, `revol_util`, `home_ownership`, and `purpose`. `grade` passed the IV rule (0.23) but was removed by the VIF rule: its VIF was 7.6 against `int_rate`'s 7.9, and `grade` had the lower IV. `emp_years` was dropped at IV 0.013. The rule was kept as written, although its missingness carried a signal (bad rate 18.2% when missing against 12.2% otherwise).
+
+**Benchmark:** Lending Club's own pricing signal. Because `grade` left the scorecard, the benchmark is a one-feature model on `int_rate` alone. The earlier plan to report against both `grade` and `int_rate` is replaced by this.
 
 The gradient-boosted challenger is not a replacement. It measures what the scorecard gives up in lift on the same out-of-time test. If the lift gap is small, the scorecard stands. If it is large, the gap is reported and the choice is revisited with the reviewer, not decided silently.
 
+## Out-of-time validation results
+
+Fit on 2008 to 2013 loans. Scored on 2014 to 2015 loans, using the training WoE values only.
+
+| Measure | Scorecard | Benchmark (int_rate) |
+|---|---|---|
+| AUC (test) | 0.668 | 0.665 |
+| Gini (test) | 0.335 | 0.331 |
+| KS (test) | 0.243 | 0.245 |
+
+- **Training AUC is 0.661**, below the test AUC of 0.668. The model does not lose discrimination out of time.
+- **The scorecard adds about 0.002 AUC over `int_rate` alone.** The other seven features add almost nothing beyond Lending Club's own pricing. This is a finding to report, not a result to tune away.
+- **Brier score:** 0.1196 for the scorecard, against 0.1240 for a constant prediction at the training rate.
+- **Decile lift (test):** bad rates fall steadily from the top decile (28.2%, lift 1.95) to the bottom decile (3.8%, lift 0.26). The ranking holds out of time.
+- **Calibration is poor in the test window.** Predicted against observed bad rate: 2014 at 12.1% against 13.7%, and 2015 at 10.8% against 14.9%. The model predicts 4 points too low for 2015. The predicted rates average below the training rate, so the test loans look less risky on their features, yet they defaulted more often.
+- **PSI of the score is 0.045**, below the 0.10 stability threshold. The test loans look like the training loans to the model. The calibration gap therefore comes from outcomes changing, not from the borrower mix. The data cannot say what changed.
+- **PSI by feature:** `int_rate` is 0.105, a moderate shift that probably reflects Lending Club's pricing. `purpose` is 0.085. The other features are below 0.07. No feature is above the 0.25 major-shift threshold.
+
+These results are a single run on one split. Confidence intervals from bootstrapping across loans are not yet computed.
+
 ## What this project is for: planned steps
 
-1. **Data loading and cleaning** (built, `src/load_loans.py`, pandas): Read the file, keep the needed columns, parse dates, apply the term, status, and cutoff rules. Every filter is visible in one function.
-2. **Leakage control** (`sql/` and `src/`): a feature snapshot date for each loan, and a rule that every feature uses only information available at origination. Missing-value handling (missing indicator plus imputation) and outlier treatment (winsorizing at fixed percentiles, fit on training data only) are documented.
-3. **Exploratory analysis**: Default rate by vintage and by feature, the class-imbalance ratio, and the train/test split. Class imbalance is handled with class weights or threshold choice, and the choice is reported.
-4. **Binning and Information Value**: Monotonic binning for numeric features, WoE encoding, and IV per feature. Features are kept or dropped by written rules, not by eye.
-5. **Scorecard model**: Logistic regression with statsmodels for coefficients, standard errors, and p-values. Multicollinearity is checked with variance inflation factors. A regularized (L1 or L2) variant is compared to the unregularized fit.
-6. **Challenger model**: Gradient-boosted trees with hyperparameters tuned by time-aware cross-validation. SHAP explains it and checks that its top drivers agree with the scorecard.
-7. **Out-of-time validation**: Train on the 2008 to 2013 vintages, test on the 2014 to 2015 vintages (split built, see above). Report discrimination (KS, Gini, ROC-AUC), calibration (Brier score, decile lift, observed versus predicted default rate by vintage), and stability (Population Stability Index for features and scores). Confidence intervals come from bootstrapping across loans.
-8. **Decision view**: Approval rate versus bad rate at candidate cut-offs. If expected loss is shown, LGD and EAD are labeled as assumptions, not estimates.
-9. **Model documentation**: An SR 11-7-aligned memo covering data lineage, methodology, challenger benchmarks, known limitations, and a monitoring plan (which metrics, how often, and what triggers review).
-10. **Tests**: Pytest checks for the leakage rule, the train-before-test date rule, WoE and IV against an independent calculation, and reproducibility under a fixed seed. Split tests exist and pass (no overlap, date order, resolved 36-month loans only, 2007 dropped).
-11. **Optional, final: survival analysis.** Kaplan-Meier curves for time-to-default and a Cox model, using the same vintage split.
+1. **Data loading and cleaning** (built, `src/load_loans.py`, `src/clean.py`, pandas): read the file, keep the needed columns, parse dates and text fields, and apply the term, status, and cutoff rules.
+2. **Leakage control** (built, `src/features.py`): an origination-only feature list, each column's timing recorded, and a test that fails if a post-origination field enters it. Missing values get a 0/1 indicator for every numeric feature, and cleaning values (medians and 1st and 99th percentiles) are fit on training only. A missing value with no training bin gets a WoE of 0, which is the neutral value.
+3. **Exploratory analysis** (partial, `src/explore.py`): default rate by vintage, bad rate with and without missing values, and class balance (about 12% bad in training, 14% in test). The per-feature rates come from binning.
+4. **Binning and Information Value** (built, `src/binning.py`): ten quantile bins for numeric features, one bin per level for categorical features (levels under 500 loans merged into "other"), WoE with 0.5 smoothing, and a keep rule of IV between 0.02 and 0.5.
+5. **Scorecard model** (built, `src/scorecard.py`): logistic regression with statsmodels on training WoE values. All coefficients are negative, as the WoE convention predicts. VIF is below 1.5 for every feature after `grade` is removed.
+6. **Challenger model** (not started): gradient-boosted trees with hyperparameters tuned by time-aware cross-validation. SHAP explains it and checks that its top drivers agree with the scorecard.
+7. **Out-of-time validation** (metrics built, `src/validate.py` and `src/diagnostics.py`): discrimination, calibration by year, Brier score, decile lift, and PSI are computed. Bootstrapped confidence intervals are not started.
+8. **Decision view** (not started): approval rate versus bad rate at candidate cut-offs. If expected loss is shown, LGD and EAD are labeled as assumptions, not estimates.
+9. **Model documentation** (not started): an SR 11-7-aligned memo covering data lineage, methodology, challenger benchmarks, known limitations, and a monitoring plan (which metrics, how often, and what triggers review).
+10. **Tests** (partial): split, features, cleaning, binning, and scorecard tests pass. Bootstrap and reproducibility tests are not started.
+11. **Optional, final: survival analysis** (not started). Kaplan-Meier curves for time-to-default and a Cox model, using the same vintage split.
 
 ## Status
 
 | Item | Status |
 |---|---|
 | Dataset chosen and recorded | Completed |
-| Data loading and cleaning | Completed (covered by split tests) |
+| Data loading and cleaning | Completed (covered by split and clean tests) |
 | Out-of-time split | Completed (4 tests pass) |
-| Leakage control | Completed (feature list, timing notes, and training-only cleaning, all tested; the undated-field assumption is in Limits) |
-| Exploratory analysis | Partial (vintage, missingness, and class balance done; per-feature rates come from binning, output still to paste) |
+| Leakage control | Completed (feature list, timing notes, and training-only cleaning, all tested) |
+| Exploratory analysis | Partial (vintage, missingness, and class balance done; per-feature rates come from binning) |
 | Binning and IV | Completed (keep rule applied; 4 tests pass) |
-| Scorecard model | Partial (fit, VIF check, and WoE tests pass; out-of-time scoring not started) |
+| Scorecard model | Completed (fit, VIF check, and WoE tests pass) |
 | Challenger model | Not started |
-| Out-of-time validation (metrics) | Not started |
+| Out-of-time validation | Partial (metrics and diagnostics done; bootstrapped confidence intervals not started) |
 | Decision view | Not started |
 | Model documentation | Not started |
-| Tests | Partial (split tests only) |
+| Tests | Partial (all components above tested; bootstrap and reproducibility tests not started) |
 | Survival analysis (optional) | Not started |
 
 An item is marked built only when its code runs and its tests pass.
 
-## Layout (planned)
+## Layout
 
 ```
 data/          raw and derived tables (gitignored)
-sql/           one file per data-preparation step
-src/           loading, split, binning, scorecard, challenger, validation code
-notebooks/     exploratory analysis
-tests/         Pytest suite (test_split.py)
-docs/          model documentation memo
+sql/           one file per data-preparation step (not started)
+src/           load_loans, make_split, clean, features, explore, binning, scorecard,
+               validate, diagnostics, build_dataset
+notebooks/     exploratory analysis (not started)
+tests/         Pytest suite (test_split, test_features, test_clean, test_binning, test_scorecard)
+docs/          model documentation memo (not started)
 pytest.ini     Pytest settings (adds src/ to the import path)
 ```
 
@@ -94,24 +118,34 @@ pytest.ini     Pytest settings (adds src/ to the import path)
 
 This project cannot show the following, and the model documentation will say so:
 
-- **Population:** Unsecured personal loans only, and only 36-month terms, not card, mortgage, or auto books.
-- **Rejected applicants:** The public data covers accepted loans. Rejected applications are in a separate, thinner file. Reject inference is therefore limited, and scorecard results are biased toward applicants who were already approved.
-- **Selection:** Loans still late at the snapshot were dropped along with loans still current. Dropping them may understate defaults in the test window.
-- **Data:** One dataset from one platform, over one economic period (2007 to 2015 issues after filtering).
-- **Loss parameters:** LGD and EAD are synthetic or assumed, not observed.
-- **Monitoring:** No real post-deployment monitoring data. The monitoring plan is a design, not a tested process.
+- **Population:** unsecured personal loans only, and only 36-month terms, not card, mortgage, or auto books.
 - **Bureau score:** this copy of the data has no FICO score columns, although the dictionary lists them. The scorecard is built without a bureau score, which real lenders normally use.
-- **Timing of some features:** the dictionary doesn't date `open_acc`, `pub_rec`, `revol_bal`, `revol_util`, or `total_acc`. The model assumes they come from the credit pull at application. That assumption is checked before the model is final.
+- **Rejected applicants:** the public data covers accepted loans. Rejected applications are in a separate, thinner file. Reject inference is therefore limited, and scorecard results are biased toward applicants who were already approved.
+- **Selection:** loans still late at the snapshot were dropped along with loans still current. Dropping them may understate defaults in the test window.
+- **Timing:** the dictionary does not date `open_acc`, `pub_rec`, `revol_bal`, `revol_util`, or `total_acc`. The model assumes they come from the credit pull at application. That assumption is checked before the model is final.
+- **Lending Club's own signal:** `int_rate` is Lending Club's risk pricing. The scorecard adds about 0.002 AUC over it, so the scorecard's value rests largely on that signal.
+- **Calibration and drift:** the model under-predicts defaults in 2015 by about 4 points. The data cannot say why, so the monitoring plan must track calibration by vintage.
+- **Missing and unseen values:** a missing or unseen value with no training bin gets a WoE of 0, which assumes average risk. That's a judgment call, and it affects a small number of loans.
+- **Data:** one dataset from one platform, over one economic period (2007 to 2015 issues after filtering).
+- **Loss parameters:** LGD and EAD are synthetic or assumed, not observed.
+- **Monitoring:** no real post-deployment monitoring data. The monitoring plan is a design, not a tested process.
 
 ## Reproducing
 
-From the repo root, in the `credit-risk` conda environment:
+From the repo root, in the `credit-risk` conda environment, in this order:
 
 ```
-python src/make_split.py       # prints row counts and bad rates for each split
-python -m pytest -v            # runs the split tests (about 75 seconds, since the full file loads each run)
+python src/load_loans.py       # loader summary
+python src/make_split.py       # train and test rows and bad rates
+python src/build_dataset.py    # cleaned tables and what the cleaning changed
+python src/explore.py          # vintage, missingness, and class balance
+python src/binning.py          # IV and keep decision per feature
+python src/scorecard.py        # logistic regression summary and VIF
+python src/validate.py         # out-of-time metrics and calibration
+python src/diagnostics.py      # Brier score, decile lift, and PSI
+python -m pytest -v            # all tests
 ```
 
-The loader's own summary runs with `python src/load_loans.py`.
+Each script reads the full file, so each run takes about 40 to 75 seconds, and the full test suite takes a few minutes.
 
-Seed: not applicable. The loader and the split are deterministic (filters and dates only), so no random seed is used. A seed will be added when the first randomized step (bootstrapping or cross-validation) is written.
+Seed: not applicable. Every step is deterministic: the filters use dates and fixed rules, and the logistic regression is fit by maximum likelihood, with no randomness. A seed will be added when the first randomized step (bootstrapping or cross-validation) is written.
