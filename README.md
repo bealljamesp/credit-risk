@@ -63,7 +63,7 @@ The **WoE logistic scorecard is the primary model**, because its coefficients an
 4. **Scorecard:** WoE logistic regression on training, with the VIF check.
 5. **Validation:** out-of-time metrics, calibration, bootstrap intervals, Brier score, decile lift, PSI.
 6. **Challenger:** gradient-boosted comparison on the same seven features, with year-based tuning, early stopping off, and SHAP drivers.
-7. **Decision view (not started):** approval rate against bad rate at candidate cut-offs. If expected loss is shown, LGD and EAD are labeled as assumptions, not estimates.
+7. **Decision view:** approval rate against bad rate for the scorecard and the int_rate benchmark, tested.
 8. **Model documentation (not started):** an SR 11-7-aligned memo covering data lineage, methodology, challenger benchmarks, known limitations, and a monitoring plan (which metrics, how often, and what triggers review).
 9. **Survival analysis (optional, not started):** Kaplan-Meier curves for time-to-default and a Cox model, using the same vintage split.
 
@@ -103,9 +103,9 @@ These results are a single run on one split.
 | Scorecard model | Completed (fit, VIF check, and WoE tests pass) |
 | Challenger model | Completed (gradient-boosted comparison, bootstrapped gaps, tests pass) |
 | Out-of-time validation | Completed (metrics, calibration, and bootstrapped confidence intervals) |
-| Decision view | Not started |
+| Decision view | Completed (approval table and four tests pass) |
 | Model documentation | Not started |
-| Tests | Partial (all components above tested; reproducibility test not started) |
+| Tests | Partial (split, features, clean, binning, scorecard, challenger, and decision tests pass; reproducibility test not started) |
 | Survival analysis (optional) | Not started |
 
 An item is marked built only when its code runs and its tests pass.
@@ -116,10 +116,10 @@ An item is marked built only when its code runs and its tests pass.
 data/          raw and derived tables (gitignored)
 sql/           one file per data-preparation step (not started)
 src/           load_loans, make_split, clean, features, explore, binning, scorecard,
-               validate, diagnostics, challenger, bootstrap, build_dataset
+               validate, diagnostics, challenger, bootstrap, build_dataset, decision
 notebooks/     exploratory analysis (not started)
 tests/         Pytest suite (test_split, test_features, test_clean, test_binning,
-               test_scorecard, test_challenger)
+               test_scorecard, test_challenger, test_decision)
 docs/          model documentation memo (not started)
 pytest.ini     Pytest settings (adds src/ to the import path)
 ```
@@ -158,6 +158,7 @@ python src/validate.py         # out-of-time metrics and calibration
 python src/challenger.py       # tuning, test scores, and SHAP drivers
 python src/bootstrap.py        # bootstrap intervals for all models
 python src/diagnostics.py      # Brier score, decile lift, and PSI
+python src/decision.py         # approval rate against bad rate for the scorecard and benchmark after python src/diagnostics.py
 python -m pytest -v            # all tests
 ```
 
