@@ -18,11 +18,11 @@ To show, with SQL and Python, that I can build and validate a consumer credit PD
 
 **Lending Club accepted loans** (public release, issued 2007 to 2018). Each loan has a real issue date (`issue_d`), which makes the vintage split a true calendar split.
 - **Source:** Kaggle, user adarshsng, "Lending Club Loan Data" (https://www.kaggle.com/datasets/adarshsng/lending-club-loan-data-csv). The original Lending Club source is not named on the page.
-- **Downloaded:** 2026-12-28. File: loan.csv (2,260,669 lines including header).
+- **Downloaded:** 2026-12-28. File: loan.csv (2_260_669 lines including header).
 - **License:** Kaggle lists the database under the Open Database License (ODbL) and the contents under the Database Contents License (DbCL) v1.0 (http://opendatacommons.org/licenses/dbcl/1.0/). Attribution and share-alike obligations come from the ODbL. Underlying Lending Club terms: not verified. 
-- **Coverage:** to be confirmed from issue_d after loading. The source page says 2007–2018; the file's line count suggests a larger range.
-- **Scope:** resolved loans only (Fully Paid versus Charged Off or Default). Loans still active are dropped. The outcome is measured over a fixed 36-month window from issue, so recent vintages are not counted as good before they mature.
-- **Schema:** the column set changed across years. Each vintage is mapped to a common schema, and the mapping is documented.
+- **Coverage:** 2007-06 to 2015-12, 618_411 loans.
+- **Scope:** Resolved loans only (Fully Paid versus Charged Off or Default). Loans still active are dropped. The outcome is measured over a fixed 36-month window from issue, so recent vintages are not counted as good before they mature.
+- **Schema:** The column set changed across years. Each vintage is mapped to a common schema, and the mapping is documented.
 - **Not used:** Give Me Some Credit (no origination dates, so the out-of-time test would rest on a synthetic index). Home Credit Default Risk (dates are day offsets relative to each application, not calendar dates) is a possible later project.
 
 ## Primary model decision
@@ -33,15 +33,15 @@ The gradient-boosted challenger is not a replacement. It measures what the score
 
 ## What this project is for: planned steps
 
-1. **Data loading and cleaning** (`src/`, pandas): read each vintage's file, map the schema, parse dates, apply the resolved-loan and 36-month rules, and log every row dropped and why.
+1. **Data loading and cleaning** (`src/`, pandas): Read each vintage's file, map the schema, parse dates, apply the resolved-loan and 36-month rules, and log every row dropped and why.
 2. **Leakage control** (`sql/` and `src/`): a feature snapshot date for each loan, and a rule that every feature uses only information available at origination. Missing-value handling (missing indicator plus imputation) and outlier treatment (winsorizing at fixed percentiles, fit on training data only) are documented.
-3. **Exploratory analysis**: default rate by vintage and by feature, the class-imbalance ratio, and the train/test split. Class imbalance is handled with class weights or threshold choice, and the choice is reported.
-4. **Binning and Information Value**: monotonic binning for numeric features, WoE encoding, and IV per feature. Features are kept or dropped by written rules, not by eye.
-5. **Scorecard model**: logistic regression with statsmodels for coefficients, standard errors, and p-values. Multicollinearity is checked with variance inflation factors. A regularized (L1 or L2) variant is compared to the unregularized fit.
-6. **Challenger model**: gradient-boosted trees with hyperparameters tuned by time-aware cross-validation. SHAP explains it and checks that its top drivers agree with the scorecard.
-7. **Out-of-time validation**: train on earlier vintages, test on later ones. Proposed split: issue years 2008 to 2013 for training, 2014 to 2015 for the out-of-time test, and 2016 onward as a second check. Report discrimination (KS, Gini, ROC-AUC), calibration (Brier score, decile lift, observed versus predicted default rate by vintage), and stability (Population Stability Index for features and scores). Confidence intervals come from bootstrapping across loans.
-8. **Decision view**: approval rate versus bad rate at candidate cut-offs. If expected loss is shown, LGD and EAD are labeled as assumptions, not estimates.
-9. **Model documentation**: an SR 11-7-aligned memo covering data lineage, methodology, challenger benchmarks, known limitations, and a monitoring plan (which metrics, how often, and what triggers review).
+3. **Exploratory analysis**: Default rate by vintage and by feature, the class-imbalance ratio, and the train/test split. Class imbalance is handled with class weights or threshold choice, and the choice is reported.
+4. **Binning and Information Value**: Monotonic binning for numeric features, WoE encoding, and IV per feature. Features are kept or dropped by written rules, not by eye.
+5. **Scorecard model**: Logistic regression with statsmodels for coefficients, standard errors, and p-values. Multicollinearity is checked with variance inflation factors. A regularized (L1 or L2) variant is compared to the unregularized fit.
+6. **Challenger model**: Gradient-boosted trees with hyperparameters tuned by time-aware cross-validation. SHAP explains it and checks that its top drivers agree with the scorecard.
+7. **Out-of-time validation**: Train on earlier vintages, test on later ones. Proposed split: issue years 2008 to 2013 for training, and 2014 to 2015 for the out-of-time test. Report discrimination (KS, Gini, ROC-AUC), calibration (Brier score, decile lift, observed versus predicted default rate by vintage), and stability (Population Stability Index for features and scores). Confidence intervals come from bootstrapping across loans.
+8. **Decision view**: Approval rate versus bad rate at candidate cut-offs. If expected loss is shown, LGD and EAD are labeled as assumptions, not estimates.
+9. **Model documentation**: An SR 11-7-aligned memo covering data lineage, methodology, challenger benchmarks, known limitations, and a monitoring plan (which metrics, how often, and what triggers review).
 10. **Tests**: Pytest checks for the leakage rule, the train-before-test date rule, WoE and IV against an independent calculation, and reproducibility under a fixed seed.
 11. **Optional, final: survival analysis.** Kaplan-Meier curves for time-to-default and a Cox model, using the same vintage split.
 
