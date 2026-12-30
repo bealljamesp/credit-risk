@@ -1,6 +1,6 @@
 # credit-risk
 
-**Probability of Default (PD) scorecard and out-of-time validation.** Status: in progress. The data pipeline, the scorecard, and the out-of-time validation are built and tested. The challenger model, the decision view, and the model documentation are not started.
+**Probability of Default (PD) scorecard and out-of-time validation.** Status: in progress. The data pipeline, the scorecard, the gradient-boosted challenger, and the out-of-time validation are built. The decision view and the model documentation are not started.
 
 Public data only. This project is not built on any employer's data or material.
 
@@ -41,46 +41,54 @@ The test window is dominated by 2015: those loans are 63% of the test rows. Bad 
 
 The **WoE logistic scorecard is the primary model**, because its coefficients and bin cut-offs can be reviewed line by line, and because rule-based feature selection (IV thresholds, VIF limits) can be written down and tested.
 
-**Features:** eight features passed the keep rule (IV between 0.02 and 0.5): `int_rate`, `annual_inc`, `dti`, `inq_last_6mths`, `revol_util`, `home_ownership`, and `purpose`. `grade` passed the IV rule (0.23) but was removed by the VIF rule: its VIF was 7.6 against `int_rate`'s 7.9, and `grade` had the lower IV. `emp_years` was dropped at IV 0.013. The rule was kept as written, although its missingness carried a signal (bad rate 18.2% when missing against 12.2% otherwise).
+**Features:** eight features passed the keep rule (IV between 0.02 and 0.5), including `grade` (IV 0.23). `grade` was then removed by the VIF rule: its VIF was 7.6 against `int_rate`'s 7.9, and `grade` had the lower IV. That leaves seven features: `int_rate`, `annual_inc`, `dti`, `inq_last_6mths`, `revol_util`, `home_ownership`, and `purpose`. `emp_years` was dropped at IV 0.013. The rule was kept as written, although its missingness carried a signal (bad rate 18.2% when missing against 12.2% otherwise).
 
 **Benchmark:** Lending Club's own pricing signal. Because `grade` left the scorecard, the benchmark is a one-feature model on `int_rate` alone. The earlier plan to report against both `grade` and `int_rate` is replaced by this.
 
-The gradient-boosted challenger is not a replacement. It measures what the scorecard gives up in lift on the same out-of-time test. If the lift gap is small, the scorecard stands. If it is large, the gap is reported and the choice is revisited with the reviewer, not decided silently.
+**Challenger:** a gradient-boosted model on the same seven features, with raw numeric values and integer codes for the two categorical features. It is not a replacement. It measures what the scorecard gives up in lift on the same out-of-time test. If the lift gap is small, the scorecard stands. If it is large, the gap is reported and the choice is revisited with the reviewer, not decided silently.
+
+## Method
+
+- **Leakage control:** an origination-only feature list, each column's timing recorded, and a test that fails if a post-origination field enters it. Missing values get a 0/1 indicator for every numeric feature, and cleaning values (medians and 1st and 99th percentiles) are fit on training only. A missing or unseen value with no training bin gets a WoE of 0, which is the neutral value.
+- **Binning and Information Value:** ten quantile bins for numeric features, one bin per level for categorical features (levels under 500 training loans merged into "other"), WoE with 0.5 smoothing, and a keep rule of IV between 0.02 and 0.5.
+- **Scorecard:** logistic regression with statsmodels on training WoE values. All coefficients are negative, as the WoE convention predicts. VIF is below 1.5 for every feature after `grade` is removed.
+- **Challenger tuning:** year-based cross-validation on training only. Each fold trains on earlier years and validates on the next one: 2008 to 2010 against 2011, 2008 to 2011 against 2012, and 2008 to 2012 against 2013. Early stopping is off, so the number of trees is the grid's `max_iter`. The chosen model is refit on all training years before the test is scored.
+- **Bootstrap:** 1,000 resamples of the test loans with seed 42. Every model is scored on the same resampled loans, so the gaps are paired.
+
+## Order of execution
+
+1. **Loader and split:** loads the filtered loans and fixes the 2008-2013 / 2014-2015 split.
+2. **Cleaning and features:** derives columns, fits cleaning on training, checks the leakage rule.
+3. **Exploration and binning:** vintage and missingness checks, then IV keep decisions.
+4. **Scorecard:** WoE logistic regression on training, with the VIF check.
+5. **Validation:** out-of-time metrics, calibration, bootstrap intervals, Brier score, decile lift, PSI.
+6. **Challenger:** gradient-boosted comparison on the same seven features, with year-based tuning, early stopping off, and SHAP drivers.
+7. **Decision view (not started):** approval rate against bad rate at candidate cut-offs. If expected loss is shown, LGD and EAD are labeled as assumptions, not estimates.
+8. **Model documentation (not started):** an SR 11-7-aligned memo covering data lineage, methodology, challenger benchmarks, known limitations, and a monitoring plan (which metrics, how often, and what triggers review).
+9. **Survival analysis (optional, not started):** Kaplan-Meier curves for time-to-default and a Cox model, using the same vintage split.
 
 ## Out-of-time validation results
 
 Fit on 2008 to 2013 loans. Scored on 2014 to 2015 loans, using the training WoE values only.
 
-| Measure | Scorecard | Benchmark (int_rate) |
-|---|---|---|
-| AUC (test) | 0.668 | 0.665 |
-| Gini (test) | 0.335 | 0.331 |
-| KS (test) | 0.243 | 0.245 |
+| Measure | Scorecard | Benchmark (int_rate) | Challenger |
+|---|---|---|---|
+| AUC (test) | 0.668 | 0.665 | 0.670 |
+| Gini (test) | 0.335 | 0.331 | 0.341 |
+| KS (test) | 0.243 | 0.245 | 0.248 |
 
-- **Training AUC is 0.661**, below the test AUC of 0.668. The model does not lose discrimination out of time.
-- **The scorecard adds about 0.002 AUC over `int_rate` alone.** The other seven features add almost nothing beyond Lending Club's own pricing. This is a finding to report, not a result to tune away.
+- **Training AUC is 0.661** for the scorecard, below its test AUC of 0.668. The model does not lose discrimination out of time.
+- **The scorecard adds about 0.002 AUC over `int_rate` alone.** The other six features add little beyond Lending Club's own pricing. The 95% interval for the gap is 0.001 to 0.003, and for KS it is −0.005 to 0.002, which includes zero. This is a finding to report, not a result to tune away.
+- **The challenger is ahead of the scorecard by a small margin.** Challenger minus scorecard: AUC gap 0.003 (95% interval 0.002 to 0.003), KS gap 0.004 (0.003 to 0.007). Both intervals exclude zero, so the challenger ranks slightly better. The gap is small.
+- **Challenger intervals:** AUC 0.670 (0.668 to 0.673), KS 0.248 (0.244 to 0.252).
+- **SHAP drivers (mean absolute SHAP on 5,000 test loans):** `dti` and `inq_last_6mths` lead, followed by `revol_util`. `int_rate` has one of the smallest values, although it has the highest IV. The two rankings disagree, and that is reported here.
 - **Brier score:** 0.1196 for the scorecard, against 0.1240 for a constant prediction at the training rate.
 - **Decile lift (test):** bad rates fall steadily from the top decile (28.2%, lift 1.95) to the bottom decile (3.8%, lift 0.26). The ranking holds out of time.
 - **Calibration is poor in the test window.** Predicted against observed bad rate: 2014 at 12.1% against 13.7%, and 2015 at 10.8% against 14.9%. The model predicts 4 points too low for 2015. The predicted rates average below the training rate, so the test loans look less risky on their features, yet they defaulted more often.
 - **PSI of the score is 0.045**, below the 0.10 stability threshold. The test loans look like the training loans to the model. The calibration gap therefore comes from outcomes changing, not from the borrower mix. The data cannot say what changed.
 - **PSI by feature:** `int_rate` is 0.105, a moderate shift that probably reflects Lending Club's pricing. `purpose` is 0.085. The other features are below 0.07. No feature is above the 0.25 major-shift threshold.
-- AUC gap 0.002, 95% interval 0.001 to 0.003. KS gap −0.002, 95% interval −0.005 to 0.002, which includes zero
 
-These results are a single run on one split. Confidence intervals from bootstrapping across loans are not yet computed.
-
-## What this project is for: planned steps
-
-1. **Data loading and cleaning** (built, `src/load_loans.py`, `src/clean.py`, pandas): read the file, keep the needed columns, parse dates and text fields, and apply the term, status, and cutoff rules.
-2. **Leakage control** (built, `src/features.py`): an origination-only feature list, each column's timing recorded, and a test that fails if a post-origination field enters it. Missing values get a 0/1 indicator for every numeric feature, and cleaning values (medians and 1st and 99th percentiles) are fit on training only. A missing value with no training bin gets a WoE of 0, which is the neutral value.
-3. **Exploratory analysis** (partial, `src/explore.py`): default rate by vintage, bad rate with and without missing values, and class balance (about 12% bad in training, 14% in test). The per-feature rates come from binning.
-4. **Binning and Information Value** (built, `src/binning.py`): ten quantile bins for numeric features, one bin per level for categorical features (levels under 500 loans merged into "other"), WoE with 0.5 smoothing, and a keep rule of IV between 0.02 and 0.5.
-5. **Scorecard model** (built, `src/scorecard.py`): logistic regression with statsmodels on training WoE values. All coefficients are negative, as the WoE convention predicts. VIF is below 1.5 for every feature after `grade` is removed.
-6. **Challenger model** (not started): gradient-boosted trees with hyperparameters tuned by time-aware cross-validation. SHAP explains it and checks that its top drivers agree with the scorecard.
-7. **Out-of-time validation** (metrics built, `src/validate.py` and `src/diagnostics.py`): discrimination, calibration by year, Brier score, decile lift, and PSI are computed. Bootstrapped confidence intervals are not started.
-8. **Decision view** (not started): approval rate versus bad rate at candidate cut-offs. If expected loss is shown, LGD and EAD are labeled as assumptions, not estimates.
-9. **Model documentation** (not started): an SR 11-7-aligned memo covering data lineage, methodology, challenger benchmarks, known limitations, and a monitoring plan (which metrics, how often, and what triggers review).
-10. **Tests** (partial): split, features, cleaning, binning, and scorecard tests pass. Bootstrap and reproducibility tests are not started.
-11. **Optional, final: survival analysis** (not started). Kaplan-Meier curves for time-to-default and a Cox model, using the same vintage split.
+These results are a single run on one split.
 
 ## Status
 
@@ -93,7 +101,7 @@ These results are a single run on one split. Confidence intervals from bootstrap
 | Exploratory analysis | Partial (vintage, missingness, and class balance done; per-feature rates come from binning) |
 | Binning and IV | Completed (keep rule applied; 4 tests pass) |
 | Scorecard model | Completed (fit, VIF check, and WoE tests pass) |
-| Challenger model | Not started |
+| Challenger model | Completed (gradient-boosted comparison, bootstrapped gaps, tests pass) |
 | Out-of-time validation | Completed (metrics, calibration, and bootstrapped confidence intervals) |
 | Decision view | Not started |
 | Model documentation | Not started |
@@ -108,9 +116,10 @@ An item is marked built only when its code runs and its tests pass.
 data/          raw and derived tables (gitignored)
 sql/           one file per data-preparation step (not started)
 src/           load_loans, make_split, clean, features, explore, binning, scorecard,
-               validate, diagnostics, build_dataset
+               validate, diagnostics, challenger, bootstrap, build_dataset
 notebooks/     exploratory analysis (not started)
-tests/         Pytest suite (test_split, test_features, test_clean, test_binning, test_scorecard)
+tests/         Pytest suite (test_split, test_features, test_clean, test_binning,
+               test_scorecard, test_challenger)
 docs/          model documentation memo (not started)
 pytest.ini     Pytest settings (adds src/ to the import path)
 ```
@@ -130,7 +139,9 @@ This project cannot show the following, and the model documentation will say so:
 - **Data:** one dataset from one platform, over one economic period (2007 to 2015 issues after filtering).
 - **Loss parameters:** LGD and EAD are synthetic or assumed, not observed.
 - **Monitoring:** no real post-deployment monitoring data. The monitoring plan is a design, not a tested process.
-- **Dependence:** the bootstrap treats loans as independent, but loans from the same month share economic conditions, so the intervals are optimistic
+- **Dependence:** the bootstrap treats loans as independent, but loans from the same month share economic conditions, so the intervals are optimistic.
+- **Overfitting in tuning:** more trees hurt at depth 5 in year-based validation, so the chosen challenger is shallow and slow-learning.
+- **SHAP disagreement:** `int_rate` has the highest IV but among the smallest SHAP values, so the two rankings don't match. This is reported, not resolved.
 
 ## Reproducing
 
@@ -144,20 +155,10 @@ python src/explore.py          # vintage, missingness, and class balance
 python src/binning.py          # IV and keep decision per feature
 python src/scorecard.py        # logistic regression summary and VIF
 python src/validate.py         # out-of-time metrics and calibration
-python src/bootstrap.py
+python src/challenger.py       # tuning, test scores, and SHAP drivers
+python src/bootstrap.py        # bootstrap intervals for all models
 python src/diagnostics.py      # Brier score, decile lift, and PSI
 python -m pytest -v            # all tests
 ```
 
-Each script reads the full file, so each run takes about 40 to 75 seconds, and the full test suite takes a few minutes.
-
-Seed: Seed 42 is used for the bootstrap resamples. The other steps are deterministic.
-
-## Order of Execution
-
-1. Loader and split: loads the filtered loans and fixes the 2008-2013 / 2014-2015 split.
-2. Cleaning and features: derives columns, fits cleaning on training, checks the leakage rule.
-3. Exploration and binning: vintage and missingness checks, then IV keep decisions.
-4. Scorecard: WoE logistic regression on training, with the VIF check.
-5. Validation: out-of-time metrics, calibration, bootstrap intervals, Brier score, decile lift, PSI.
-6. Challenger: next. It will be compared with the scorecard on the same test loans.
+Seed 42 is used for the bootstrap resamples, the challenger's SHAP sample, and the challenger model. The other steps are deterministic.
