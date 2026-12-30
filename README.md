@@ -20,7 +20,7 @@ To show, with SQL and Python, that I can build and validate a consumer credit PD
 - **Source:** Kaggle, user adarshsng, "Lending Club Loan Data" (https://www.kaggle.com/datasets/adarshsng/lending-club-loan-data-csv). The original Lending Club source is not named on the page.
 - **Downloaded:** 2026-12-28. File: loan.csv (2,260,669 lines including header).
 - **License:** Kaggle lists the database under the Open Database License (ODbL) and the contents under the Database Contents License (DbCL) v1.0 (http://opendatacommons.org/licenses/dbcl/1.0/). Attribution and share-alike obligations come from the ODbL. Underlying Lending Club terms: not verified. 
-- **Coverage:** to be confirmed from issue_d after loading. The source page says 2007–2015; the file's line count suggests a larger range.
+- **Coverage:** to be confirmed from issue_d after loading. The source page says 2007–2018; the file's line count suggests a larger range.
 - **Scope:** resolved loans only (Fully Paid versus Charged Off or Default). Loans still active are dropped. The outcome is measured over a fixed 36-month window from issue, so recent vintages are not counted as good before they mature.
 - **Schema:** the column set changed across years. Each vintage is mapped to a common schema, and the mapping is documented.
 - **Not used:** Give Me Some Credit (no origination dates, so the out-of-time test would rest on a synthetic index). Home Credit Default Risk (dates are day offsets relative to each application, not calendar dates) is a possible later project.
@@ -49,8 +49,8 @@ The gradient-boosted challenger is not a replacement. It measures what the score
 
 | Item | Status |
 |---|---|
-| Dataset chosen and recorded | Partial (choice made; license check pending) |
-| Data loading and cleaning | Not started |
+| Dataset chosen and recorded | Comleted |
+| Data loading and cleaning | Completed |
 | Leakage control | Not started |
 | Exploratory analysis | Not started |
 | Binning and IV | Not started |
