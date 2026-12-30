@@ -40,7 +40,7 @@ The bad rate is higher in the test window than in training. This is a finding to
 
 ## Primary model decision
 
-The **WoE logistic scorecard is the primary model**, because its coefficients and bin cut-offs can be reviewed line by line, and because rule-based feature selection (IV thresholds, VIF limits) can be written down and tested.
+The **WoE logistic scorecard is the primary model**, because its coefficients and bin cut-offs can be reviewed line by line, and because rule-based feature selection (IV thresholds, VIF limits) can be written down and tested. `grade` was removed by VIF rule. 
 
 The gradient-boosted challenger is not a replacement. It measures what the scorecard gives up in lift on the same out-of-time test. If the lift gap is small, the scorecard stands. If it is large, the gap is reported and the choice is revisited with the reviewer, not decided silently.
 
@@ -68,7 +68,7 @@ The gradient-boosted challenger is not a replacement. It measures what the score
 | Leakage control | Completed (feature list, timing notes, and training-only cleaning, all tested; the undated-field assumption is in Limits) |
 | Exploratory analysis | Partial (vintage, missingness, and class balance done; per-feature rates come from binning, output still to paste) |
 | Binning and IV | Completed (keep rule applied; 4 tests pass) |
-| Scorecard model | Not started |
+| Scorecard model | Partial (fit, VIF check, and WoE tests pass; out-of-time scoring not started) |
 | Challenger model | Not started |
 | Out-of-time validation (metrics) | Not started |
 | Decision view | Not started |
