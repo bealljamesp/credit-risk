@@ -66,8 +66,8 @@ The gradient-boosted challenger is not a replacement. It measures what the score
 | Data loading and cleaning | Completed (covered by split tests) |
 | Out-of-time split | Completed (4 tests pass) |
 | Leakage control | Completed (feature list, timing notes, and training-only cleaning, all tested; the undated-field assumption is in Limits) |
-| Exploratory analysis | Not started |
-| Binning and IV | Not started |
+| Exploratory analysis | Partial (vintage, missingness, and class balance done; per-feature rates come from binning, output still to paste) |
+| Binning and IV | Completed (keep rule applied; 4 tests pass) |
 | Scorecard model | Not started |
 | Challenger model | Not started |
 | Out-of-time validation (metrics) | Not started |
