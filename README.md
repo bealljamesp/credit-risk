@@ -64,8 +64,8 @@ The **WoE logistic scorecard is the primary model**, because its coefficients an
 5. **Validation:** out-of-time metrics, calibration, bootstrap intervals, Brier score, decile lift, PSI.
 6. **Challenger:** gradient-boosted comparison on the same seven features, with year-based tuning, early stopping off, and SHAP drivers.
 7. **Decision view:** approval rate against bad rate for the scorecard and the int_rate benchmark, tested.
-8. **Model documentation (not started):** an SR 11-7-aligned memo covering data lineage, methodology, challenger benchmarks, known limitations, and a monitoring plan (which metrics, how often, and what triggers review).
-9. **Survival analysis (optional, not started):** Kaplan-Meier curves for time-to-default and a Cox model, using the same vintage split.
+8. **Model documentation:** SR 11-7-style memo in docs/model_documentation.md.
+9. **Survival analysis (optional):** time to default, Aalen-Johansen cumulative default with early payoff as a competing event, and a cause-specific Cox model. Built and run.
 
 ## Out-of-time validation results
 
@@ -104,9 +104,9 @@ These results are a single run on one split.
 | Challenger model | Completed (gradient-boosted comparison, bootstrapped gaps, tests pass) |
 | Out-of-time validation | Completed (metrics, calibration, and bootstrapped confidence intervals) |
 | Decision view | Completed (approval table and four tests pass) |
-| Model documentation | Not started |
-| Tests | Partial (split, features, clean, binning, scorecard, challenger, and decision tests pass; reproducibility test not started) |
-| Survival analysis (optional) | Not started |
+| Model documentation | Completed (docs/model_documentation.md) |
+| Tests | Partial (split, features, clean, binning, scorecard, challenger, decision, and survival tests pass; reproducibility test not started) |
+| Survival analysis (optional) | Completed (survival tests pass) |
 
 An item is marked built only when its code runs and its tests pass.
 
@@ -116,11 +116,12 @@ An item is marked built only when its code runs and its tests pass.
 data/          raw and derived tables (gitignored)
 sql/           one file per data-preparation step (not started)
 src/           load_loans, make_split, clean, features, explore, binning, scorecard,
-               validate, diagnostics, challenger, bootstrap, build_dataset, decision
+               validate, diagnostics, challenger, bootstrap, build_dataset, decision,
+               survival
 notebooks/     exploratory analysis (not started)
 tests/         Pytest suite (test_split, test_features, test_clean, test_binning,
-               test_scorecard, test_challenger, test_decision)
-docs/          model documentation memo (not started)
+               test_scorecard, test_challenger, test_decision, test_survival)
+docs/          model documentation memo
 pytest.ini     Pytest settings (adds src/ to the import path)
 ```
 
@@ -142,6 +143,8 @@ This project cannot show the following, and the model documentation will say so:
 - **Dependence:** the bootstrap treats loans as independent, but loans from the same month share economic conditions, so the intervals are optimistic.
 - **Overfitting in tuning:** more trees hurt at depth 5 in year-based validation, so the chosen challenger is shallow and slow-learning.
 - **SHAP disagreement:** `int_rate` has the highest IV but among the smallest SHAP values, so the two rankings don't match. This is reported, not resolved.
+- Survival timing: the file records last payment, not charge-off, so time to default is understated. Early payoff is treated as a competing event, not censoring, because early payoffs are low-risk loans.
+- Revolving utilisation: revol_util is not significant in the Cox model but is in the scorecard, which is not yet explained.
 
 ## Reproducing
 
@@ -159,6 +162,7 @@ python src/challenger.py       # tuning, test scores, and SHAP drivers
 python src/bootstrap.py        # bootstrap intervals for all models
 python src/diagnostics.py      # Brier score, decile lift, and PSI
 python src/decision.py         # approval rate against bad rate for the scorecard and benchmark after python src/diagnostics.py
+python src/survival.py         # time to default and cumulative default
 python -m pytest -v            # all tests
 ```
 
