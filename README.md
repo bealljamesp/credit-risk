@@ -105,8 +105,9 @@ These results are a single run on one split.
 | Out-of-time validation | Completed (metrics, calibration, and bootstrapped confidence intervals) |
 | Decision view | Completed (approval table and four tests pass) |
 | Model documentation | Completed (docs/model_documentation.md) |
-| Tests | Partial (split, features, clean, binning, scorecard, challenger, decision, and survival tests pass; reproducibility test not started) |
+| Tests | Completed (all components pass tests) |
 | Survival analysis (optional) | Completed (survival tests pass) |
+| Reproducibility | Completed (tests in test_reproducibility.py pass) |
 
 An item is marked built only when its code runs and its tests pass.
 
@@ -117,10 +118,11 @@ data/          raw and derived tables (gitignored)
 sql/           one file per data-preparation step (not started)
 src/           load_loans, make_split, clean, features, explore, binning, scorecard,
                validate, diagnostics, challenger, bootstrap, build_dataset, decision,
-               survival
+               survival, revo_util
 notebooks/     exploratory analysis (not started)
 tests/         Pytest suite (test_split, test_features, test_clean, test_binning,
-               test_scorecard, test_challenger, test_decision, test_survival)
+               test_scorecard, test_challenger, test_decision, test_survival,
+               test_reproducibility)
 docs/          model documentation memo
 pytest.ini     Pytest settings (adds src/ to the import path)
 ```
@@ -143,8 +145,8 @@ This project cannot show the following, and the model documentation will say so:
 - **Dependence:** the bootstrap treats loans as independent, but loans from the same month share economic conditions, so the intervals are optimistic.
 - **Overfitting in tuning:** more trees hurt at depth 5 in year-based validation, so the chosen challenger is shallow and slow-learning.
 - **SHAP disagreement:** `int_rate` has the highest IV but among the smallest SHAP values, so the two rankings don't match. This is reported, not resolved.
-- Survival timing: the file records last payment, not charge-off, so time to default is understated. Early payoff is treated as a competing event, not censoring, because early payoffs are low-risk loans.
-- Revolving utilisation: revol_util is not significant in the Cox model but is in the scorecard, which is not yet explained.
+- **Survival timing:** the file records last payment, not charge-off, so time to default is understated. Early payoff is treated as a competing event, not censoring, because early payoffs are low-risk loans.
+- **Revolving utilisation:** revol_util is strongly predictive on its own in both models. After adjustment, the scorecard keeps a negative, significant coefficient. In the cause-specific Cox model the adjusted coefficient is near zero and not significant. The cause is that revol_util also predicts early payoff, which the Cox model treats as censoring. The scorecard is the primary model, so the Cox result is reported as a secondary check.
 
 ## Reproducing
 
@@ -163,6 +165,7 @@ python src/bootstrap.py        # bootstrap intervals for all models
 python src/diagnostics.py      # Brier score, decile lift, and PSI
 python src/decision.py         # approval rate against bad rate for the scorecard and benchmark after python src/diagnostics.py
 python src/survival.py         # time to default and cumulative default
+python src/revol_util_check.py # revol_util alone and early payoff
 python -m pytest -v            # all tests
 ```
 
