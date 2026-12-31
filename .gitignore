@@ -227,3 +227,6 @@ __marimo__/
 
 # data
 data/
+
+# docx
+*.docx
