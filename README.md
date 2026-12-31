@@ -1,9 +1,5 @@
 # credit-risk
 
-**Probability of Default (PD) scorecard and out-of-time validation.** Status: in progress. The data pipeline, the scorecard, the gradient-boosted challenger, and the out-of-time validation are built. The decision view and the model documentation are not started.
-
-Public data only. This project is not built on any employer's data or material.
-
 ## What this project is for
 
 To show, with SQL and Python, that I can build and validate a consumer credit PD model the way a risk analyst would:
