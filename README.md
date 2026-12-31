@@ -2,7 +2,7 @@
 
 ## What this project is for
 
-To show, with SQL and Python, that I can build and validate a consumer credit PD model the way a risk analyst would:
+To build and validate a consumer credit PD model:
 
 1. Prepare loan-level data without leaking future information into features.
 2. Build an interpretable scorecard (Weight of Evidence logistic regression) and a gradient-boosted challenger.
@@ -111,8 +111,7 @@ An item is marked built only when its code runs and its tests pass.
 
 ```
 data/          raw and derived tables (gitignored)
-docs/          model documentation 
-sql/           one file per data-preparation step 
+docs/          model documentation
 src/           load_loans, make_split, clean, features, explore, binning, scorecard,
                validate, diagnostics, challenger, bootstrap, build_dataset, decision,
                survival, revo_util
