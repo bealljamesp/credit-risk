@@ -46,6 +46,7 @@ ISSUE_COLUMNS = [
     "total_acc",
     "issue_d",
     "loan_status",
+    "last_pymnt_d",
 ]
 
 DATA_PATH = "data/raw/loan.csv"
