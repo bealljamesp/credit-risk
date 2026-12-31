@@ -111,11 +111,11 @@ An item is marked built only when its code runs and its tests pass.
 
 ```
 data/          raw and derived tables (gitignored)
-sql/           one file per data-preparation step (not started)
+docs/          model documentation 
+sql/           one file per data-preparation step 
 src/           load_loans, make_split, clean, features, explore, binning, scorecard,
                validate, diagnostics, challenger, bootstrap, build_dataset, decision,
                survival, revo_util
-notebooks/     exploratory analysis (not started)
 tests/         Pytest suite (test_split, test_features, test_clean, test_binning,
                test_scorecard, test_challenger, test_decision, test_survival,
                test_reproducibility)
